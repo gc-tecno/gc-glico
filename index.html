@@ -263,8 +263,8 @@ nav button svg{width:22px;height:22px}nav button.on{color:var(--ac);font-weight:
 <script>
 const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
 /* Ao publicar uma versão nova, mude este número e o CACHE do sw.js juntos. */
-const VERSAO=7, VERSAO_DATA="27/12/2026";
-$("#versao").textContent="versão "+VERSAO+" · "+VERSAO_DATA;
+const VERSAO="7.0", VERSAO_DATA="12/2026";
+$("#versao").textContent=VERSAO+" - "+VERSAO_DATA;
 const MOMENTOS=["Jejum","Antes do almoço","2h após almoço","Antes do jantar","2h após jantar","Antes de dormir","Madrugada","Outro"];
 let items={}, cfg={min:70,max:180}, store=null, periodo=7, editMed=null, momento="Jejum";
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
