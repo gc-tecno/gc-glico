@@ -12,6 +12,11 @@ NUVEM E LOGIN
 - Sem internet o app continua funcionando; a sincronização acontece quando a conexão volta.
 - "Sair" mantém os dados no aparelho, mas para de sincronizar.
 
+ESTOQUE E COMPRAS
+- Aba Remédios > Registrar compra: medicamento, data, quantidade por caixa, caixas e quantos por dia.
+- O app conta quantos dias faltam. Com 10 dias ou menos, mostra um alerta na tela Hoje e um ponto vermelho em Remédios.
+- O alerta aparece dentro do app (não é notificação do celular).
+
 BACKUP EM ARQUIVO
 - Aba Remédios > Backup dos dados. Guarde um arquivo de vez em quando (Drive, e-mail ou WhatsApp).
 
