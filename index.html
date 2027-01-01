@@ -182,6 +182,7 @@ input,select,textarea{width:100%;padding:12px;border:1px solid var(--ln);border-
     </div></div>
     <div class="card"><b>Dose de cada aplicação</b> <span class="mut" id="ht-un"></span><div class="graf" id="gt-dose"></div>
       <div class="mut" style="font-size:12px" id="ht-aviso"></div></div>
+    <div class="card"><b>Mudanças de dose</b><div id="ht-mud"></div></div>
     <div class="card"><b>Intervalo entre aplicações</b> <span class="mut">dias</span><div class="graf" id="gt-int"></div></div>
     <p class="mut" style="font-size:12px;margin:0 28px">Entram aqui as doses de remédios com nome Tirzepatida, Mounjaro ou Zepbound. O app só mostra o que você registrou: a dose e o intervalo quem define é o seu médico.</p>
   </div>
@@ -609,6 +610,12 @@ function histPeso(){
     g.pts.push({x,y,v:sinal(d.v,kg)+" kg",d:`${nm(d.m)}: terminou em ${kg(fm[d.m])} kg (${nm(d.ant)}: ${kg(fm[d.ant])} kg)`})});
   fecha(g)}
 
+/* Uma entrada para a primeira aplicação e para cada uma em que a dose difere da anterior, com o tempo que durou. */
+function mudancasDose(todos){const ms=[];let ant=null;
+  todos.filter(d=>+d.q>0).forEach(d=>{if(!ant||+d.q!==+ant.q||chave(d.u)!==chave(ant.u))ms.push({d,ant});ant=d});
+  const dia=t=>meioDia(new Date(t));
+  ms.forEach((m,i)=>{const p=ms[i+1];m.atual=!p;m.dias=Math.max(0,diasEntre(dia(m.d.t),p?dia(p.d.t):dia(Date.now())))});
+  return ms}
 function histTirz(){
   const {todos,regs:ds,ini,fim}=regsSeg(),n=ds.length,ult=todos[todos.length-1],qd=d=>num(+d.q||0)+" "+d.u;
   const ha=ult?Math.max(0,diasEntre(meioDia(new Date(ult.t)),meioDia(new Date()))):0;
@@ -621,13 +628,16 @@ function histTirz(){
   $("#ht-mm").textContent=qs.length?num(Math.min(...qs))+" / "+num(Math.max(...qs))+" "+ds[n-1].u:"—";
   $("#ht-un").textContent=n?ds[n-1].u:"";
   $("#ht-aviso").textContent=ig.length<n?`${n-ig.length} de ${n} aplicações estão em outra unidade ou sem dose e só aparecem na lista.`:"";
-  listaRegs(ds);
+  const muds=mudancasDose(todos),mud=new Map(muds.map(m=>[m.d.id,m])),noPer=muds.filter(m=>m.d.t>=ini);
+  listaRegs(ds.map(d=>({...d,mud:mud.get(d.id)})));
+  $("#ht-mud").innerHTML=noPer.length?[...noPer].reverse().map(m=>`<div class="row"><b style="min-width:92px">${dataBR(m.d.t)}</b><div class="grow">${m.ant?`${esc(qd(m.ant))} → <b>${esc(qd(m.d))}</b>`:`Primeira aplicação: <b>${esc(qd(m.d))}</b>`}<div class="mut">${m.atual?(m.dias?"Dose atual, há "+diasTxt(m.dias):"Dose atual, desde hoje"):"Ficou "+diasTxt(m.dias)+" nesta dose"}</div></div></div>`).join("")
+    :`<div class="mut" style="margin-top:8px">${muds.length?"Nenhuma mudança no período. Dose atual desde "+dataBR(muds[muds.length-1].d.t)+".":"Nenhuma aplicação registrada."}</div>`;
   const larg=(g,a)=>{let m=1/0;for(let i=1;i<a.length;i++)m=Math.min(m,g.x(a[i])-g.x(a[i-1]));return Math.max(3,Math.min(18,m*.7))};
   if(!ig.length)vazio($("#gt-dose"),todos.length?"Sem aplicações no período":"Nenhuma aplicação registrada. Use Registrar › Dose de remédio.");
-  else{const g=base($("#gt-dose"),"Dose de cada aplicação de tirzepatida",marcas(0,Math.max(...qs)*1.1),ini,fim,14);eixoX(g);
+  else{const g=base($("#gt-dose"),"Dose de cada aplicação de tirzepatida",marcas(0,Math.max(...qs)*1.2),ini,fim,14);eixoX(g);
     const w=larg(g,ig.map(d=>d.t));let ant=null,ux=-99;
-    ig.forEach(d=>{const x=g.x(d.t),y=g.y(+d.q);g.s+=coluna(x,g.y(0),y,w);if(+d.q!==ant&&x-ux>26){g.s+=rotulo(g,x,y-6,num(+d.q));ux=x}ant=+d.q;
-      g.pts.push({x,y,v:qd(d),d:dataBR(d.t)+" às "+hStr(new Date(d.t))+(d.n?" · "+d.n:"")})});
+    ig.forEach(d=>{const x=g.x(d.t),y=g.y(+d.q);g.s+=coluna(x,g.y(0),y,w);const mu=mud.get(d.id);if((mu||ant===null)&&x-ux>34){g.s+=rotulo(g,x,y-(mu?18:6),num(+d.q))+(mu?rotulo(g,x,y-6,ddmm(d.t)).replace(' class="rot"',""):"");ux=x}ant=+d.q;
+      g.pts.push({x,y,v:qd(d),d:dataBR(d.t)+" às "+hStr(new Date(d.t))+(mu?(mu.ant?" · mudou de "+qd(mu.ant):" · primeira aplicação"):"")+(d.n?" · "+d.n:"")})});
     fecha(g)}
   if(!ints.length)vazio($("#gt-int"),"São necessárias pelo menos duas aplicações");
   else{const m=Math.max(7,...ints.map(i=>i.v)),st=7*Math.ceil(m/28),ys=[];for(let v=0;v<m+st;v+=st)ys.push(v);
@@ -641,7 +651,7 @@ function linhasRegs(rs){let html="",dia="";
     if(r.k==="p"){const a=r.ant;html+=`<div class="row"><span class="mut" style="min-width:84px">${dataBR(r.t)}</span><b class="grow">${kg(r.v)} kg</b>${a!=null?`<span class="mut">${sinal(r.v-a,kg)}</span>`:""}${x}`;return}
     if(k!==dia){dia=k;html+=`<div class="dia">${dt.toLocaleDateString("pt-BR",{weekday:"short",day:"2-digit",month:"2-digit",...(dt.getFullYear()!==new Date().getFullYear()?{year:"2-digit"}:{})})}</div>`}
     html+=r.k==="g"?`<div class="row"><span class="mut">${hStr(dt)}</span><span class="val" style="color:var(--${zona(r.v)})">${esc(r.v)}</span><div class="grow">${esc(r.m)}${r.n?`<div class="mut">${esc(r.n)}</div>`:""}</div>${x}`
-    :`<div class="row"><span class="mut">${hStr(dt)}</span><div class="grow">${esc(r.nome)} <b>${num(+r.q||0)} ${esc(r.u)}</b>${r.n?`<div class="mut">${esc(r.n)}</div>`:""}</div>${x}`});
+    :`<div class="row"><span class="mut">${hStr(dt)}</span><div class="grow">${esc(r.nome)} <b>${num(+r.q||0)} ${esc(r.u)}</b>${r.mud&&r.mud.ant?` <span class="zona" style="background:var(--ac2);color:var(--ac)">dose mudou, era ${num(+r.mud.ant.q)} ${esc(r.mud.ant.u)}</span>`:""}${r.n?`<div class="mut">${esc(r.n)}</div>`:""}</div>${x}`});
   return html}
 function listaRegs(rs){
   if(seg==="p"){const t=list("p").sort((a,b)=>a.t-b.t);rs=rs.map(r=>{const i=t.findIndex(q=>q.id===r.id);return{...r,ant:i>0?t[i-1].v:null}})}
