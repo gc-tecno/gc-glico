@@ -121,7 +121,9 @@ input,select,textarea{width:100%;padding:12px;border:1px solid var(--ln);border-
 </section>
 
 <style>
-#grafico svg{width:100%;height:auto;display:block}.stats{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}.stats div{background:var(--bg);border-radius:10px;padding:10px}.stats b{display:block;font-size:20px}
+.graf svg{width:100%;display:block;touch-action:pan-y;cursor:crosshair}.graf text{font-size:11px;fill:var(--mut)}.graf text.rot{font-weight:700;fill:var(--tx)}.leitura{min-height:42px;font-size:14px;color:var(--mut);margin-top:6px}.leitura b{color:var(--tx)}
+#per-seg button,#hist-seg button{white-space:nowrap;padding:9px 2px}.mom{margin-top:12px}.mom>div:first-child{display:flex;justify-content:space-between;gap:8px;font-size:15px}.mom-t{position:relative;height:14px;margin-top:4px;background:var(--bg);border-radius:4px;overflow:hidden}.mom-t i{position:absolute;top:0;bottom:0;background:var(--ok);opacity:.2}.mom-t u{position:absolute;left:0;top:3px;bottom:3px;background:var(--ac);border-radius:0 4px 4px 0}
+.stats{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}.stats div{background:var(--bg);border-radius:10px;padding:10px}.stats b{display:block;font-size:20px}
 .dia{font-weight:700;font-size:14px;color:var(--mut);margin:14px 0 2px;text-transform:capitalize}
 .val{font-weight:700;min-width:58px}
 .barra{display:flex;align-items:center;gap:10px;margin-top:10px}.barra>span{width:58px;color:var(--mut);font-weight:600;font-size:14px;text-align:right}
@@ -129,24 +131,59 @@ input,select,textarea{width:100%;padding:12px;border:1px solid var(--ln);border-
 </style>
 <section class="view" id="v-historico">
   <div class="card">
-    <div class="seg" id="per-seg"><button data-p="1">1 dia</button><button data-p="7" class="on">7</button><button data-p="15">15</button><button data-p="30">30</button><button data-p="90">90</button></div>
+    <div class="seg" id="hist-seg"><button data-h="g" class="on">Glicemia</button><button data-h="p">Peso</button><button data-h="t">Tirzepatida</button></div>
+    <div class="seg" id="per-seg" style="margin-top:10px"></div>
   </div>
-  <div class="card">
-    <div class="stats">
-      <div style="text-align:center"><span class="mut">Média e variação</span><b id="s-media">—</b></div>
-      <div style="text-align:center"><span class="mut">HbA1c estimada</span><b id="s-gmi">—</b></div>
+  <div id="hs-g">
+    <div class="card">
+      <div class="stats">
+        <div style="text-align:center"><span class="mut">Média e variação</span><b id="s-media">—</b></div>
+        <div style="text-align:center"><span class="mut">HbA1c estimada</span><b id="s-gmi">—</b></div>
+      </div>
+      <div style="margin-top:16px"><b>Glicemias no alvo</b> <span class="mut" id="s-n"></span></div>
+      <div class="barra"><div class="trilho"><div id="b-hi" style="background:var(--hi)"></div><span id="t-hi">—</span></div><span>Acima</span></div>
+      <div class="barra"><div class="trilho"><div id="b-ok" style="background:var(--ok)"></div><span id="t-ok">—</span></div><span>Dentro</span></div>
+      <div class="barra"><div class="trilho"><div id="b-lo" style="background:var(--lo)"></div><span id="t-lo">—</span></div><span>Abaixo</span></div>
+      <div class="mut" style="margin-top:8px">Mín / Máx: <b id="s-minmax">—</b></div>
+      <p class="mut" style="font-size:12px;margin-bottom:0">A variação é o desvio padrão das medições. A HbA1c estimada usa a fórmula ADAG, (média + 46,7) ÷ 28,7, a mesma dos apps comuns. É só uma estimativa: não substitui o exame de laboratório e fica pouco confiável com poucas medições ou com medições só em jejum.</p>
     </div>
-    <div style="margin-top:16px"><b>Glicemias no alvo</b> <span class="mut" id="s-n"></span></div>
-    <div class="barra"><div class="trilho"><div id="b-hi" style="background:var(--hi)"></div><span id="t-hi">—</span></div><span>Acima</span></div>
-    <div class="barra"><div class="trilho"><div id="b-ok" style="background:var(--ok)"></div><span id="t-ok">—</span></div><span>Dentro</span></div>
-    <div class="barra"><div class="trilho"><div id="b-lo" style="background:var(--lo)"></div><span id="t-lo">—</span></div><span>Abaixo</span></div>
-    <div class="mut" style="margin-top:8px">Mín / Máx: <b id="s-minmax">—</b></div>
-    <p class="mut" style="font-size:12px;margin-bottom:0">A variação é o desvio padrão das medições. A HbA1c estimada usa a fórmula ADAG, (média + 46,7) ÷ 28,7, a mesma dos apps comuns. É só uma estimativa: não substitui o exame de laboratório e fica pouco confiável com poucas medições ou com medições só em jejum.</p>
+    <div class="card">
+      <b>Todas as medições</b> <span class="mut">mg/dL</span>
+      <div class="graf" id="grafico"></div>
+      <div class="mut" style="font-size:12px">Faixa verde: seu alvo (<span id="lbl-alvo">70–180</span> mg/dL).</div>
+    </div>
+    <div class="card" id="c-faixa">
+      <b id="faixa-tit">Mínima, média e máxima por dia</b> <span class="mut">mg/dL</span>
+      <div class="graf" id="g-faixa"></div>
+      <div class="mut" style="font-size:12px">A barra vai da menor à maior medição. O ponto é a média.</div>
+    </div>
+    <div class="card">
+      <b>Média por momento do dia</b> <span class="mut">mg/dL</span>
+      <div id="g-momentos"></div>
+    </div>
   </div>
-  <div class="card">
-    <b>Sua evolução</b>
-    <div id="grafico" style="margin-top:8px"></div>
-    <div class="mut" style="font-size:12px">Faixa verde: seu alvo (<span id="lbl-alvo">70–180</span> mg/dL).</div>
+  <div id="hs-p" hidden>
+    <div class="card"><div class="stats">
+      <div><span class="mut">Último peso</span><b id="hp-atual">—</b></div>
+      <div><span class="mut">Variação no período</span><b id="hp-var">—</b></div>
+      <div><span class="mut">Ritmo médio</span><b id="hp-ritmo">—</b></div>
+      <div><span class="mut">Mín / Máx</span><b id="hp-mm">—</b></div>
+    </div></div>
+    <div class="card"><b>Evolução do peso</b> <span class="mut">kg</span><div class="graf" id="gp-linha"></div></div>
+    <div class="card"><b>Variação por mês</b> <span class="mut">kg</span><div class="graf" id="gp-mes"></div>
+      <div class="mut" style="font-size:12px">Compara a última pesagem de cada mês com a última do mês anterior que tenha pesagem. Mostra no máximo 12 meses.</div></div>
+  </div>
+  <div id="hs-t" hidden>
+    <div class="card"><div class="stats">
+      <div><span class="mut">Última aplicação</span><b id="ht-ult">—</b><span class="mut" id="ht-quando"></span></div>
+      <div><span class="mut">Aplicações no período</span><b id="ht-n">—</b></div>
+      <div><span class="mut">Intervalo médio</span><b id="ht-int">—</b></div>
+      <div><span class="mut">Menor / Maior dose</span><b id="ht-mm">—</b></div>
+    </div></div>
+    <div class="card"><b>Dose de cada aplicação</b> <span class="mut" id="ht-un"></span><div class="graf" id="gt-dose"></div>
+      <div class="mut" style="font-size:12px" id="ht-aviso"></div></div>
+    <div class="card"><b>Intervalo entre aplicações</b> <span class="mut">dias</span><div class="graf" id="gt-int"></div></div>
+    <p class="mut" style="font-size:12px;margin:0 28px">Entram aqui as doses de remédios com nome Tirzepatida, Mounjaro ou Zepbound. O app só mostra o que você registrou: a dose e o intervalo quem define é o seu médico.</p>
   </div>
   <div class="card">
     <div style="display:flex;justify-content:space-between;align-items:center"><h3 style="font-size:16px">Registros</h3><button class="btn sec" id="copiar" style="padding:8px 12px;font-size:14px">Copiar relatório</button></div>
@@ -209,6 +246,12 @@ input,select,textarea{width:100%;padding:12px;border:1px solid var(--ln);border-
     <div id="meds-lista"><div class="mut">Nenhum remédio cadastrado.</div></div>
   </div>
   <div class="card">
+    <h3 style="font-size:16px">Doses registradas</h3>
+    <p class="mut" style="margin:6px 0">Últimos 90 dias. As doses de tirzepatida ficam em Histórico › Tirzepatida.</p>
+    <details><summary class="mut" style="cursor:pointer" id="od-n"></summary><div id="od-lista"></div>
+    <button type="button" class="btn sec" id="od-copiar" style="margin-top:10px;padding:8px 12px;font-size:14px">Copiar relatório</button></details>
+  </div>
+  <div class="card">
     <h3 style="font-size:16px" id="m-titulo">Adicionar remédio</h3>
     <form id="f-m">
       <label for="m-nome">Nome</label><input id="m-nome" required maxlength="60" placeholder="Ex.: Insulina basal">
@@ -263,10 +306,10 @@ nav button svg{width:22px;height:22px}nav button.on{color:var(--ac);font-weight:
 <script>
 const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
 /* Ao publicar uma versão nova, mude este número e o CACHE do sw.js juntos. */
-const VERSAO="7.0", VERSAO_DATA="12/2026";
+const VERSAO="8.0", VERSAO_DATA="01/2027";
 $("#versao").textContent=VERSAO+" - "+VERSAO_DATA;
 const MOMENTOS=["Jejum","Antes do almoço","2h após almoço","Antes do jantar","2h após jantar","Antes de dormir","Madrugada","Outro"];
-let items={}, cfg={min:70,max:180}, store=null, periodo=7, editMed=null, momento="Jejum";
+let items={}, cfg={min:70,max:180}, store=null, editMed=null, momento="Jejum";
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const pad=n=>String(n).padStart(2,"0");
 const dStr=d=>d.getFullYear()+"-"+pad(d.getMonth()+1)+"-"+pad(d.getDate());
@@ -291,7 +334,7 @@ function applyCfg(){const c=items.config;if(c&&c.k==="c"){cfg={min:+c.min||70,ma
 const list=k=>Object.entries(items).filter(([,v])=>v&&v.k===k).map(([id,v])=>({id,...v}));
 
 /* ---------- Navegação ---------- */
-function go(v){$$(".view").forEach(e=>e.classList.toggle("on",e.id==="v-"+v));$$("#nav button").forEach(b=>b.classList.toggle("on",b.dataset.go===v));window.scrollTo(0,0)}
+function go(v){$$(".view").forEach(e=>e.classList.toggle("on",e.id==="v-"+v));$$("#nav button").forEach(b=>b.classList.toggle("on",b.dataset.go===v));window.scrollTo(0,0);if(v==="historico")renderHist()}
 document.addEventListener("click",e=>{const b=e.target.closest("[data-go]");if(!b)return;go(b.dataset.go);if(b.dataset.tipo)setTipo(b.dataset.tipo)});
 function setTipo(t){$$("#tipo-seg button").forEach(b=>b.classList.toggle("on",b.dataset.t===t));$("#f-g").hidden=t!=="g";$("#f-d").hidden=t!=="d";resetDates();if(t==="g")setTimeout(()=>$("#g-valor").focus(),50)}
 $("#tipo-seg").addEventListener("click",e=>{const b=e.target.closest("button");if(b)setTipo(b.dataset.t)});
@@ -394,7 +437,7 @@ function renderMeds(){
     <button class="btn sec" style="padding:6px 10px;font-size:13px" data-ed="${esc(m.id)}">Editar</button><button class="btn del" data-rm="${esc(m.id)}" aria-label="Excluir">✕</button></div>`).join(""):'<div class="mut">Nenhum remédio cadastrado.</div>';
   box.onclick=e=>{const ed=e.target.closest("[data-ed]"),rm=e.target.closest("[data-rm]");
     if(ed){const m=items[ed.dataset.ed];editMed=ed.dataset.ed;$("#m-nome").value=m.nome;$("#m-q").value=m.q;$("#m-u").value=m.u;$("#m-h").value=(m.h||[]).join(", ");$("#m-obs").value=m.obs||"";$("#m-titulo").textContent="Editar remédio";$("#m-cancel").hidden=false;$("#m-nome").scrollIntoView({block:"center"})}
-    if(rm){const m=items[rm.dataset.rm];confirmar(`Excluir ${m.nome} da lista? As doses já registradas continuam no histórico.`,()=>remove(rm.dataset.rm))}};
+    if(rm){const m=items[rm.dataset.rm];confirmar(`Excluir ${m.nome} da lista? As doses já registradas continuam guardadas.`,()=>remove(rm.dataset.rm))}};
 }
 /* ---------- Estoque e compras ---------- */
 const AVISO_DIAS=10;
@@ -450,11 +493,58 @@ $("#est-lista").addEventListener("click",ev=>{const ed=ev.target.closest("[data-
 /* O app pode ficar aberto de um dia para o outro: refaz a contagem ao voltar. */
 document.addEventListener("visibilitychange",()=>{if(!document.hidden){renderHoje();renderEstoque()}});
 
-$("#per-seg").addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;periodo=+b.dataset.p;$$("#per-seg button").forEach(x=>x.classList.toggle("on",x===b));renderHist()});
-function inPeriod(){const ini=new Date();ini.setHours(0,0,0,0);ini.setDate(ini.getDate()-(periodo-1));return ini.getTime()}
+/* ---------- Histórico: Glicemia, Peso e Tirzepatida ---------- */
+const PERIODOS={g:[[1,"1 dia"],[7,"7"],[15,"15"],[30,"30"],[90,"90"]],p:[[30,"30 dias"],[90,"90"],[180,"180"],[365,"1 ano"],[0,"Tudo"]]};PERIODOS.t=PERIODOS.p;
+let seg="g";const periodos={g:7,p:90,t:90};
+const ehTirz=n=>/\bt[ri]{1,2}r?ze?r?p|\bm[ou]{1,2}n?jaro|\bzepbound/.test(chave(n));
+const doseTirz=d=>ehTirz(d.nome)||!!(items[d.med]&&ehTirz(items[d.med].nome));
+$("#hist-seg").addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;seg=b.dataset.h;renderHist()});
+$("#per-seg").addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;periodos[seg]=+b.dataset.p;renderHist()});
+const fimDoDia=()=>{const d=new Date();d.setHours(23,59,59,999);return d.getTime()};
+/* Glicemia conta dias inteiros; peso e tirzepatida usam a mesma janela da aba Peso. */
+function janela(regs){const p=periodos[seg],fim=Math.max(fimDoDia(),...regs.map(r=>r.t));let ini;
+  if(!p)ini=regs.length?Math.min(...regs.map(r=>r.t))-864e5:Date.now()-30*864e5;
+  else if(seg==="g"){const d=new Date();d.setHours(0,0,0,0);d.setDate(d.getDate()-(p-1));ini=d.getTime()}
+  else ini=Date.now()-p*864e5;
+  return{ini,fim}}
+const ddmm=t=>{const d=new Date(t);return pad(d.getDate())+"/"+pad(d.getMonth()+1)};
+const sinal=(v,f)=>(v>0?"+":"")+f(v);
+function marcas(mn,mx,n=4){const b=(mx-mn)/n||1,p=10**Math.floor(Math.log10(b)),r=b/p,st=(r<=1?1:r<=2?2:r<=5?5:10)*p,a=[];
+  for(let v=Math.floor(mn/st+1e-9)*st;v<mx+st-1e-9;v+=st)a.push(Math.round(v*100)/100);return a}
+function base(box,rot,ys,ini,fim,R=10,H=220){
+  const W=Math.max(280,box.clientWidth||340),L=36,T=18,B=24,y0=ys[0],y1=ys[ys.length-1];
+  const x=t=>L+(W-L-R)*(t-ini)/(fim-ini),y=v=>T+(H-T-B)*(1-(v-y0)/(y1-y0||1));
+  let s=`<svg viewBox="0 0 ${W} ${H}" height="${H}" tabindex="0" role="img" aria-label="${rot}">`;
+  ys.forEach(v=>{s+=`<line x1="${L}" x2="${W-R}" y1="${y(v)}" y2="${y(v)}" stroke="var(--ln)"/><text x="${L-6}" y="${y(v)+4}" text-anchor="end">${num(v)}</text>`});
+  return{box,W,H,L,R,T,B,x,y,ini,fim,s,pts:[]}}
+function eixoX(g){const dias=(g.fim-g.ini)/864e5,cabe=Math.max(2,Math.floor((g.W-g.L-g.R)/50));
+  if(dias<=1.01){[0,6,12,18].forEach(h=>{const d=new Date(g.ini);d.setHours(h);g.s+=`<text x="${g.x(d.getTime())}" y="${g.H-6}" text-anchor="middle">${pad(h)}h</text>`});return}
+  const st=[1,2,3,5,7,10,15,30,45,60,90,180,365,730,1825].find(k=>dias/k<=cabe)||3650,d=new Date(g.ini);d.setHours(0,0,0,0);if(d.getTime()<g.ini)d.setDate(d.getDate()+1);
+  for(;d.getTime()<=g.fim;d.setDate(d.getDate()+st)){const x=g.x(d.getTime());if(x>g.W-16)break;g.s+=`<text x="${x}" y="${g.H-6}" text-anchor="middle">${dias>370?pad(d.getMonth()+1)+"/"+String(d.getFullYear()).slice(2):ddmm(d)}</text>`}}
+const rotulo=(g,x,y,t)=>`<text class="rot" x="${Math.min(g.W-g.R-14,Math.max(g.L+14,x))}" y="${y}" text-anchor="middle">${t}</text>`;
+const coluna=(x,y0,y1,w)=>{const r=Math.min(4,w/2,Math.abs(y0-y1)),s=y1<y0?1:-1;return `<path d="M${x-w/2} ${y0}V${y1+s*r}Q${x-w/2} ${y1} ${x-w/2+r} ${y1}H${x+w/2-r}Q${x+w/2} ${y1} ${x+w/2} ${y1+s*r}V${y0}Z" fill="var(--ac)"/>`};
+function vazio(box,t){box.innerHTML=`<div class="mut" style="padding:28px 0;text-align:center">${t}</div>`}
+/* Fecha o gráfico e liga a leitura: tocar, arrastar o dedo ou usar as setas mostra o valor do ponto mais próximo. */
+function fecha(g){
+  g.box.innerHTML=`<div class="leitura" aria-live="polite">Toque no gráfico para ver cada valor.</div>${g.s}<g class="cursor" style="display:none"><line y1="${g.T}" y2="${g.H-g.B}" stroke="var(--mut)"/><circle r="6" fill="none" stroke="var(--tx)" stroke-width="2"/></g></svg>`;
+  const svg=g.box.querySelector("svg"),lei=g.box.querySelector(".leitura"),cur=g.box.querySelector(".cursor"),ps=g.pts;let at=-1;
+  const mostra=i=>{at=i;const p=ps[i];lei.textContent="";const b=document.createElement("b");b.textContent=p.v;lei.append(b," · "+p.d);
+    cur.style.display="";const l=cur.firstChild,c=cur.lastChild;l.setAttribute("x1",p.x);l.setAttribute("x2",p.x);c.setAttribute("cx",p.x);c.setAttribute("cy",p.y)};
+  const perto=e=>{const r=svg.getBoundingClientRect(),k=g.W/r.width,mx=(e.clientX-r.left)*k,my=(e.clientY-r.top)*k;let m=0,md=1/0;
+    ps.forEach((p,i)=>{const d=Math.abs(p.x-mx)+Math.abs(p.y-my)*.25;if(d<md){md=d;m=i}});mostra(m)};
+  svg.addEventListener("pointerdown",perto);svg.addEventListener("pointermove",perto);
+  svg.addEventListener("keydown",e=>{const k={ArrowRight:1,ArrowLeft:-1}[e.key];if(!k)return;e.preventDefault();mostra(Math.max(0,Math.min(ps.length-1,at<0?ps.length-1:at+k)))})}
+
 function renderHist(){
-  const ini=inPeriod(),gs=list("g").filter(g=>g.t>=ini).sort((a,b)=>a.t-b.t),ds=list("d").filter(d=>d.t>=ini);
-  const n=gs.length;
+  $$("#hist-seg button").forEach(b=>b.classList.toggle("on",b.dataset.h===seg));
+  $("#per-seg").innerHTML=PERIODOS[seg].map(([p,t])=>`<button data-p="${p}" class="${p===periodos[seg]?"on":""}">${t}</button>`).join("");
+  ["g","p","t"].forEach(k=>$("#hs-"+k).hidden=k!==seg);
+  ({g:histGlicemia,p:histPeso,t:histTirz})[seg]();
+  renderOutras()}
+function regsSeg(){const r=(seg==="g"?list("g"):seg==="p"?list("p"):list("d").filter(doseTirz)).sort((a,b)=>a.t-b.t),{ini,fim}=janela(r);return{todos:r,regs:r.filter(x=>x.t>=ini),ini,fim}}
+
+function histGlicemia(){
+  const {regs:gs,ini,fim}=regsSeg(),n=gs.length,per=periodos.g;
   const media=n?gs.reduce((s,g)=>s+g.v,0)/n:0;
   const dp=n>1?Math.sqrt(gs.reduce((s,g)=>s+(g.v-media)**2,0)/(n-1)):0;
   $("#s-media").textContent=n?Math.round(media)+(n>1?" ± "+Math.round(dp):"")+" mg/dL":"—";
@@ -462,33 +552,112 @@ function renderHist(){
   $("#s-n").textContent=n?"· "+n+(n===1?" medição":" medições")+" no período":"";
   const cont={hi:gs.filter(g=>g.v>cfg.max).length,lo:gs.filter(g=>g.v<cfg.min).length};cont.ok=n-cont.hi-cont.lo;
   ["hi","ok","lo"].forEach(z=>{const p=n?100*cont[z]/n:0;$("#b-"+z).style.width=p+"%";$("#t-"+z).textContent=n?cont[z]+" ("+p.toFixed(1).replace(".",",")+"%)":"—"});
-  $("#s-minmax").textContent=n?Math.min(...gs.map(g=>g.v))+" / "+Math.max(...gs.map(g=>g.v))+" mg/dL":"—";
-  // Gráfico
-  const W=340,H=180,L=30,R=8,T=8,B=22,end=Date.now(),span=end-ini;
-  const yMax=Math.max(250,...gs.map(g=>g.v))+10,yMin=40;
-  const x=t=>L+(W-L-R)*(t-ini)/span,y=v=>T+(H-T-B)*(1-(v-yMin)/(yMax-yMin));
-  let s=`<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Gráfico de glicemia"><rect x="${L}" y="${y(cfg.max)}" width="${W-L-R}" height="${y(cfg.min)-y(cfg.max)}" fill="var(--ok)" opacity=".12"/>`;
-  [70,cfg.max,yMax>300?300:null].filter(Boolean).forEach(v=>{s+=`<line x1="${L}" x2="${W-R}" y1="${y(v)}" y2="${y(v)}" stroke="var(--ln)" stroke-dasharray="3 3"/><text x="${L-4}" y="${y(v)+4}" font-size="10" text-anchor="end" fill="var(--mut)">${v}</text>`});
-  const passos=periodo<=7?1:periodo<=15?3:periodo<=30?7:15;
-  if(periodo===1)[0,6,12,18].forEach(h=>{const d=new Date(ini);d.setHours(h);s+=`<text x="${x(d.getTime())}" y="${H-6}" font-size="10" fill="var(--mut)">${pad(h)}h</text>`});
-  else for(let i=0;i<periodo;i+=passos){const d=new Date(ini);d.setDate(d.getDate()+i);s+=`<text x="${x(d.getTime())}" y="${H-6}" font-size="10" fill="var(--mut)">${pad(d.getDate())}/${pad(d.getMonth()+1)}</text>`}
-  if(n>1)s+=`<polyline fill="none" stroke="var(--ac)" stroke-width="1.5" opacity=".5" points="${gs.map(g=>x(g.t)+","+y(g.v)).join(" ")}"/>`;
-  gs.forEach(g=>{s+=`<circle cx="${x(g.t)}" cy="${y(g.v)}" r="${periodo>30?2.5:3.5}" fill="var(--${zona(g.v)})"><title>${g.v} mg/dL · ${esc(g.m)}</title></circle>`});
-  s+=n?"":`<text x="${W/2}" y="${H/2}" text-anchor="middle" font-size="13" fill="var(--mut)">Sem medições no período</text>`;
-  $("#grafico").innerHTML=s+"</svg>";
-  // Lista por dia
-  const todos=[...gs,...ds].sort((a,b)=>b.t-a.t);let html="",dia="";
-  todos.forEach(r=>{const dt=new Date(r.t),k=dStr(dt);if(k!==dia){dia=k;html+=`<div class="dia">${dt.toLocaleDateString("pt-BR",{weekday:"short",day:"2-digit",month:"2-digit"})}</div>`}
-    html+=r.k==="g"?`<div class="row"><span class="mut">${hStr(dt)}</span><span class="val" style="color:var(--${zona(r.v)})">${r.v}</span><div class="grow">${esc(r.m)}${r.n?`<div class="mut">${esc(r.n)}</div>`:""}</div><button class="btn del" data-x="${esc(r.id)}" aria-label="Excluir">✕</button></div>`
-    :`<div class="row"><span class="mut">${hStr(dt)}</span><span class="val">💊</span><div class="grow">${esc(r.nome)} <span class="mut">${esc(r.q)} ${esc(r.u)}</span>${r.n?`<div class="mut">${esc(r.n)}</div>`:""}</div><button class="btn del" data-x="${esc(r.id)}" aria-label="Excluir">✕</button></div>`});
-  $("#lista").innerHTML=html||'<div class="mut" style="margin-top:8px">Nenhum registro no período.</div>';
+  const vs=gs.map(g=>g.v),mn=Math.min(...vs),mx=Math.max(...vs);
+  $("#s-minmax").textContent=n?mn+" / "+mx+" mg/dL":"—";
+  $("#c-faixa").hidden=per===1;
+  listaRegs(gs);
+  if(!n){["#grafico","#g-faixa","#g-momentos"].forEach(q=>vazio($(q),"Sem medições no período"));return}
+  const ys=marcas(Math.min(50,mn),Math.max(cfg.max+20,mx+10));
+  const alvo=g=>{g.s+=`<rect x="${g.L}" y="${g.y(cfg.max)}" width="${g.W-g.L-g.R}" height="${g.y(cfg.min)-g.y(cfg.max)}" fill="var(--ok)" opacity=".12"/>`;
+    [cfg.min,cfg.max].forEach(v=>{g.s+=`<line x1="${g.L}" x2="${g.W-g.R}" y1="${g.y(v)}" y2="${g.y(v)}" stroke="var(--mut)" stroke-width="1.5" stroke-dasharray="6 4"/><text x="${g.W-g.R+5}" y="${g.y(v)+4}">${v}</text>`})};
+  let g=base($("#grafico"),"Gráfico de glicemia",ys,ini,fim,32);alvo(g);eixoX(g);
+  if(n>1)g.s+=`<polyline fill="none" stroke="var(--ac)" stroke-width="2" stroke-linejoin="round" opacity=".45" points="${gs.map(r=>g.x(r.t)+","+g.y(r.v)).join(" ")}"/>`;
+  gs.forEach(r=>{const x=g.x(r.t),y=g.y(r.v);g.s+=`<circle cx="${x}" cy="${y}" r="${n>60?3:4.5}" fill="var(--${zona(r.v)})" stroke="var(--card)" stroke-width="${n>60?1:2}"/>`;
+    g.pts.push({x,y,v:r.v+" mg/dL",d:`${zonaTxt[zona(r.v)]} · ${r.m} · ${ddmm(r.t)} ${hStr(new Date(r.t))}`})});
+  const pM=gs.find(r=>r.v===mx),pm=gs.find(r=>r.v===mn);
+  g.s+=rotulo(g,g.x(pM.t),g.y(mx)-8,mx);if(mn!==mx)g.s+=rotulo(g,g.x(pm.t),g.y(mn)+17,mn);
+  fecha(g);
+  if(per>1){
+    const sem=per>30,grupos=new Map();$("#faixa-tit").textContent="Mínima, média e máxima por "+(sem?"semana":"dia");
+    gs.forEach(r=>{const i=Math.round((meioDia(new Date(r.t))-meioDia(new Date(ini)))/864e5),k=sem?Math.floor(i/7):i;if(!grupos.has(k))grupos.set(k,[]);grupos.get(k).push(r.v)});
+    g=base($("#g-faixa"),$("#faixa-tit").textContent,ys,ini,fim,32);alvo(g);eixoX(g);
+    const passo=sem?7:1,w=Math.min(12,Math.max(4,(g.W-g.L-g.R)/(per/passo)*.6));
+    [...grupos].sort((a,b)=>a[0]-b[0]).forEach(([k,v])=>{const d=new Date(ini);d.setDate(d.getDate()+k*passo);const a=d.getTime(),z=Math.min(fim,a+passo*864e5),x=g.x((a+z)/2);
+      const lo=Math.min(...v),hi=Math.max(...v),me=v.reduce((s,q)=>s+q,0)/v.length;
+      g.s+=`<rect x="${x-w/2}" y="${g.y(hi)}" width="${w}" height="${Math.max(2,g.y(lo)-g.y(hi))}" rx="${Math.min(4,w/2)}" fill="var(--ac)" opacity=".4"/><circle cx="${x}" cy="${g.y(me)}" r="${w<7?3:4.5}" fill="var(--ac)" stroke="var(--card)" stroke-width="${w<7?1:2}"/>`;
+      g.pts.push({x,y:g.y(me),v:"Média "+Math.round(me),d:`mín ${lo}, máx ${hi} · ${v.length} ${v.length===1?"medição":"medições"} · ${ddmm(a)}${sem?" a "+ddmm(z-1):""}`})});
+    fecha(g)}
+  const esc0=Math.max(250,mx),pc=v=>100*Math.min(v,esc0)/esc0,nomes=[...MOMENTOS,...new Set(gs.map(r=>r.m).filter(m=>!MOMENTOS.includes(m)))];
+  $("#g-momentos").innerHTML=nomes.map(m=>{const v=gs.filter(r=>r.m===m).map(r=>r.v);if(!v.length)return"";const me=Math.round(v.reduce((s,q)=>s+q,0)/v.length);
+    return `<div class="mom"><div><span>${esc(m||"Sem momento")} <span class="mut">${v.length} ${v.length===1?"medição":"medições"}, de ${Math.min(...v)} a ${Math.max(...v)}</span></span><b>${me}</b></div><div class="mom-t"><i style="left:${pc(cfg.min)}%;width:${pc(cfg.max)-pc(cfg.min)}%"></i><u style="width:${pc(me)}%"></u></div></div>`}).join("")+'<div class="mut" style="font-size:12px;margin-top:10px">O fundo verde marca o seu alvo.</div>';
 }
-$("#lista").addEventListener("click",e=>{const b=e.target.closest("[data-x]");if(b)confirmar("Excluir este registro?",()=>remove(b.dataset.x))});
-$("#copiar").onclick=async()=>{
-  const ini=inPeriod(),rs=[...list("g"),...list("d")].filter(r=>r.t>=ini).sort((a,b)=>a.t-b.t);
-  const txt=["Data;Hora;Tipo;Valor/Dose;Detalhe;Observação",...rs.map(r=>{const d=new Date(r.t);return[d.toLocaleDateString("pt-BR"),hStr(d),r.k==="g"?"Glicemia":"Remédio",r.k==="g"?r.v+" mg/dL":r.q+" "+r.u,r.k==="g"?r.m:r.nome,(r.n||"").replace(/;/g,",")].join(";")})].join("\n");
-  try{await navigator.clipboard.writeText(txt);toast("Relatório copiado ("+rs.length+" registros)")}catch(e){toast("Não foi possível copiar")}
-};
+
+function histPeso(){
+  const {todos,regs:ps,ini,fim}=regsSeg(),n=ps.length,ult=todos[todos.length-1],a=ps[0],z=ps[n-1];
+  const dias=n>1?(z.t-a.t)/864e5:0,vs=ps.map(p=>p.v),mn=Math.min(...vs),mx=Math.max(...vs);
+  $("#hp-atual").textContent=ult?kg(ult.v)+" kg":"—";
+  $("#hp-var").textContent=n>1?sinal(z.v-a.v,kg)+" kg":"—";
+  $("#hp-ritmo").textContent=dias>=7?sinal((z.v-a.v)/dias*7,v=>v.toFixed(2).replace(".",","))+" kg/sem.":"—";
+  $("#hp-mm").textContent=n?kg(mn)+" / "+kg(mx):"—";
+  listaRegs(ps);
+  if(!n)vazio($("#gp-linha"),"Sem pesagens no período");
+  else{const g=base($("#gp-linha"),"Gráfico de peso",marcas(mn-.5,mx+.5),ini,fim,14);eixoX(g);
+    if(n>1)g.s+=`<polyline fill="none" stroke="var(--ac)" stroke-width="2" stroke-linejoin="round" points="${ps.map(p=>g.x(p.t)+","+g.y(p.v)).join(" ")}"/>`;
+    ps.forEach((p,i)=>{const x=g.x(p.t),y=g.y(p.v),an=todos[todos.indexOf(p)-1];g.s+=`<circle cx="${x}" cy="${y}" r="${n>60?3:4.5}" fill="var(--ac)" stroke="var(--card)" stroke-width="${n>60?1:2}"/>`;
+      g.pts.push({x,y,v:kg(p.v)+" kg",d:dataBR(p.t)+(an?` · ${sinal(p.v-an.v,kg)} desde a anterior`:"")+(i?` · ${sinal(p.v-a.v,kg)} no período`:"")})});
+    const pM=ps.find(p=>p.v===mx),pm=ps.find(p=>p.v===mn);g.s+=rotulo(g,g.x(pM.t),g.y(mx)-9,kg(mx));if(mn!==mx)g.s+=rotulo(g,g.x(pm.t),g.y(mn)+18,kg(mn));
+    if(z!==pM&&z!==pm&&Math.abs(g.x(z.t)-g.x(pM.t))>34&&Math.abs(g.x(z.t)-g.x(pm.t))>34)g.s+=rotulo(g,g.x(z.t),g.y(z.v)-9,kg(z.v));
+    fecha(g)}
+  const fm={};todos.forEach(p=>fm[dStr(new Date(p.t)).slice(0,7)]=p.v);
+  const ms=Object.keys(fm).sort(),mi=dStr(new Date(ini)).slice(0,7),ds=ms.map((m,i)=>({m,ant:ms[i-1],v:i?Math.round((fm[m]-fm[ms[i-1]])*10)/10:null})).filter(d=>d.v!==null&&d.m>=mi).slice(-12);
+  if(!ds.length){vazio($("#gp-mes"),"São necessárias pesagens em pelo menos dois meses");return}
+  const dv=ds.map(d=>d.v),lo=Math.min(0,...dv),hi=Math.max(0,...dv),fo=(hi-lo||1)*.15,g=base($("#gp-mes"),"Variação de peso por mês",marcas(lo<0?lo-fo:0,hi>0?hi+fo:0),0,ds.length,10);
+  const w=Math.min(24,(g.W-g.L-g.R)/ds.length*.6),nm=m=>m.slice(5)+"/"+m.slice(2,4);
+  g.s+=`<line x1="${g.L}" x2="${g.W-g.R}" y1="${g.y(0)}" y2="${g.y(0)}" stroke="var(--mut)"/>`;
+  ds.forEach((d,i)=>{const x=g.x(i+.5),y=g.y(d.v);if(d.v)g.s+=coluna(x,g.y(0),y,w);g.s+=rotulo(g,x,d.v<0?y+13:y-5,sinal(d.v,kg));
+    if(ds.length<9||i%2===(ds.length-1)%2||g.W>520)g.s+=`<text x="${x}" y="${g.H-6}" text-anchor="middle">${nm(d.m)}</text>`;
+    g.pts.push({x,y,v:sinal(d.v,kg)+" kg",d:`${nm(d.m)}: terminou em ${kg(fm[d.m])} kg (${nm(d.ant)}: ${kg(fm[d.ant])} kg)`})});
+  fecha(g)}
+
+function histTirz(){
+  const {todos,regs:ds,ini,fim}=regsSeg(),n=ds.length,ult=todos[todos.length-1],qd=d=>num(+d.q||0)+" "+d.u;
+  const ha=ult?Math.max(0,diasEntre(meioDia(new Date(ult.t)),meioDia(new Date()))):0;
+  $("#ht-ult").textContent=ult?qd(ult):"—";
+  $("#ht-quando").textContent=ult?dataBR(ult.t)+(ha?" · há "+diasTxt(ha):" · hoje"):"";
+  $("#ht-n").textContent=n;
+  const ints=ds.map(d=>{const a=todos[todos.indexOf(d)-1];return a?{d,a,v:diasEntre(meioDia(new Date(a.t)),meioDia(new Date(d.t)))}:null}).filter(Boolean);
+  $("#ht-int").textContent=ints.length?num(Math.round(ints.reduce((s,i)=>s+i.v,0)/ints.length*10)/10)+" dias":"—";
+  const un=n?chave(ds[n-1].u):"",ig=ds.filter(d=>chave(d.u)===un&&+d.q>0),qs=ig.map(d=>+d.q);
+  $("#ht-mm").textContent=qs.length?num(Math.min(...qs))+" / "+num(Math.max(...qs))+" "+ds[n-1].u:"—";
+  $("#ht-un").textContent=n?ds[n-1].u:"";
+  $("#ht-aviso").textContent=ig.length<n?`${n-ig.length} de ${n} aplicações estão em outra unidade ou sem dose e só aparecem na lista.`:"";
+  listaRegs(ds);
+  const larg=(g,a)=>{let m=1/0;for(let i=1;i<a.length;i++)m=Math.min(m,g.x(a[i])-g.x(a[i-1]));return Math.max(3,Math.min(18,m*.7))};
+  if(!ig.length)vazio($("#gt-dose"),todos.length?"Sem aplicações no período":"Nenhuma aplicação registrada. Use Registrar › Dose de remédio.");
+  else{const g=base($("#gt-dose"),"Dose de cada aplicação de tirzepatida",marcas(0,Math.max(...qs)*1.1),ini,fim,14);eixoX(g);
+    const w=larg(g,ig.map(d=>d.t));let ant=null,ux=-99;
+    ig.forEach(d=>{const x=g.x(d.t),y=g.y(+d.q);g.s+=coluna(x,g.y(0),y,w);if(+d.q!==ant&&x-ux>26){g.s+=rotulo(g,x,y-6,num(+d.q));ux=x}ant=+d.q;
+      g.pts.push({x,y,v:qd(d),d:dataBR(d.t)+" às "+hStr(new Date(d.t))+(d.n?" · "+d.n:"")})});
+    fecha(g)}
+  if(!ints.length)vazio($("#gt-int"),"São necessárias pelo menos duas aplicações");
+  else{const m=Math.max(7,...ints.map(i=>i.v)),st=7*Math.ceil(m/28),ys=[];for(let v=0;v<m+st;v+=st)ys.push(v);
+    const g=base($("#gt-int"),"Dias entre aplicações de tirzepatida",ys,ini,fim,14);eixoX(g);const w=larg(g,ints.map(i=>i.d.t));let ant=null,ux=-99;
+    ints.forEach(i=>{const x=g.x(i.d.t),y=g.y(i.v);if(i.v)g.s+=coluna(x,g.y(0),y,w);if(i.v!==ant&&x-ux>26){g.s+=rotulo(g,x,y-6,i.v);ux=x}ant=i.v;g.pts.push({x,y,v:diasTxt(i.v),d:`de ${dataBR(i.a.t)} a ${dataBR(i.d.t)}`})});
+    fecha(g)}
+}
+
+function linhasRegs(rs){let html="",dia="";
+  [...rs].sort((a,b)=>b.t-a.t).forEach(r=>{const dt=new Date(r.t),k=dStr(dt),x=`<button class="btn del" data-x="${esc(r.id)}" aria-label="Excluir">✕</button></div>`;
+    if(r.k==="p"){const a=r.ant;html+=`<div class="row"><span class="mut" style="min-width:84px">${dataBR(r.t)}</span><b class="grow">${kg(r.v)} kg</b>${a!=null?`<span class="mut">${sinal(r.v-a,kg)}</span>`:""}${x}`;return}
+    if(k!==dia){dia=k;html+=`<div class="dia">${dt.toLocaleDateString("pt-BR",{weekday:"short",day:"2-digit",month:"2-digit",...(dt.getFullYear()!==new Date().getFullYear()?{year:"2-digit"}:{})})}</div>`}
+    html+=r.k==="g"?`<div class="row"><span class="mut">${hStr(dt)}</span><span class="val" style="color:var(--${zona(r.v)})">${esc(r.v)}</span><div class="grow">${esc(r.m)}${r.n?`<div class="mut">${esc(r.n)}</div>`:""}</div>${x}`
+    :`<div class="row"><span class="mut">${hStr(dt)}</span><div class="grow">${esc(r.nome)} <b>${num(+r.q||0)} ${esc(r.u)}</b>${r.n?`<div class="mut">${esc(r.n)}</div>`:""}</div>${x}`});
+  return html}
+function listaRegs(rs){
+  if(seg==="p"){const t=list("p").sort((a,b)=>a.t-b.t);rs=rs.map(r=>{const i=t.findIndex(q=>q.id===r.id);return{...r,ant:i>0?t[i-1].v:null}})}
+  $("#lista").innerHTML=linhasRegs(rs)||'<div class="mut" style="margin-top:8px">Nenhum registro no período.</div>'}
+const excluirReg=e=>{const b=e.target.closest("[data-x]");if(b)confirmar("Excluir este registro?",()=>remove(b.dataset.x))};
+$("#lista").addEventListener("click",excluirReg);$("#od-lista").addEventListener("click",excluirReg);
+async function copiarRel(rs){
+  const limpa=s=>String(s??"").replace(/[;\n]/g,",");
+  const txt=["Data;Hora;Tipo;Valor/Dose;Detalhe;Observação",...rs.map(r=>{const d=new Date(r.t);return[d.toLocaleDateString("pt-BR"),r.k==="p"?"":hStr(d),{g:"Glicemia",p:"Peso",d:"Remédio"}[r.k],r.k==="g"?r.v+" mg/dL":r.k==="p"?kg(r.v)+" kg":limpa(num(+r.q||0)+" "+r.u),r.k==="g"?r.m:r.k==="p"?"":limpa(r.nome),limpa(r.n)].join(";")})].join("\n");
+  try{await navigator.clipboard.writeText(txt);toast("Relatório copiado ("+rs.length+" registros)")}catch(e){toast("Não foi possível copiar")}}
+$("#copiar").onclick=()=>copiarRel(regsSeg().regs);
+/* Doses dos outros remédios: aba Remédios. */
+const outrasDoses=()=>list("d").filter(d=>!doseTirz(d)&&d.t>=Date.now()-90*864e5).sort((a,b)=>a.t-b.t);
+function renderOutras(){const o=outrasDoses();$("#od-n").textContent=o.length?`Ver ${o.length} ${o.length===1?"dose":"doses"}`:"Nenhuma dose no período";$("#od-lista").innerHTML=linhasRegs(o);$("#od-copiar").hidden=!o.length}
+$("#od-copiar").onclick=()=>copiarRel(outrasDoses());
+let _rz;window.addEventListener("resize",()=>{clearTimeout(_rz);_rz=setTimeout(()=>{if($("#v-historico").classList.contains("on"))renderHist()},150)});
 
 /* ---------- backup ---------- */
 const hojeStr=()=>{const d=new Date();return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0")};
